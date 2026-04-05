@@ -1,0 +1,622 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>gallery</title>
+    <style>
+        * { margin:0; padding:0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #f8f9fc;
+            color: #1e2a3e;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #e9ecef; border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+
+        .app { max-width: 1400px; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+        .header { text-align: center; margin-bottom: 2rem; animation: fadeDown 0.5s ease; }
+        .header h1 { font-size: 2.2rem; background: linear-gradient(135deg, #3b82f6, #a855f7); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .header p { color: #5b6e8c; margin-top: 0.5rem; }
+
+        .carousel-container { background: rgba(255,255,255,0.6); backdrop-filter: blur(2px); border-radius: 32px; margin-bottom: 2rem; overflow: hidden; box-shadow: 0 20px 35px -12px rgba(0,0,0,0.1); position: relative; }
+        .carousel { position: relative; background: #1e293b; aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .carousel-image { max-width: 100%; max-height: 100%; object-fit: contain; transition: opacity 0.3s; cursor: pointer; }
+        .carousel-image.fade { opacity: 0; }
+        .slide-btn { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border: none; color: white; width: 44px; height: 44px; border-radius: 60px; cursor: pointer; font-size: 1.8rem; transition: 0.2s; z-index: 10; }
+        .slide-btn:hover { background: black; }
+        .prev-btn { left: 20px; }
+        .next-btn { right: 20px; }
+        .indicators { position: absolute; bottom: 16px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; z-index: 10; }
+        .indicator { width: 8px; height: 8px; background: rgba(255,255,255,0.5); border-radius: 50%; cursor: pointer; }
+        .indicator.active { width: 26px; background: white; border-radius: 20px; }
+        .slide-counter { position: absolute; bottom: 16px; right: 20px; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); padding: 4px 12px; border-radius: 40px; font-size: 0.8rem; color: white; z-index: 10; }
+        
+        .favorite-heart {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 2rem;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(4px);
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 15;
+            transition: all 0.2s;
+            color: #ccc;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+        .favorite-heart.active { color: #ff3366; text-shadow: 0 0 5px rgba(255,51,102,0.5); }
+        .favorite-heart:hover { transform: scale(1.1); background: rgba(0,0,0,0.6); }
+
+        .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #cbd5e1; background: linear-gradient(145deg, #1e293b, #0f172a); width: 100%; height: 100%; gap: 12px; }
+
+        .toolbar { display: flex; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; align-items: center; }
+        .back-btn, .fav-btn { background: white; border: 1px solid #e2e8f0; padding: 8px 20px; border-radius: 40px; cursor: pointer; transition: 0.2s; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+        .back-btn:hover, .fav-btn:hover { background: #f1f5f9; transform: translateY(-1px); }
+        .fav-btn.active { background: #ffe4e6; border-color: #ff99aa; color: #e11d48; }
+        .current-title { font-weight: 600; background: rgba(255,255,240,0.5); padding: 6px 16px; border-radius: 30px; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.25rem; animation: fadeUp 0.4s ease; }
+        .card { background: white; border-radius: 20px; overflow: hidden; cursor: pointer; transition: all 0.3s; box-shadow: 0 8px 20px -6px rgba(0,0,0,0.08); border: 1px solid #eef2fa; position: relative; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 20px 30px -12px rgba(0,0,0,0.15); }
+        .card-img { width: 100%; aspect-ratio: 1/1; object-fit: cover; background: #f1f5f9; }
+        .card-info { padding: 0.7rem; text-align: center; font-size: 0.85rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .badge { font-size: 0.7rem; color: #6c86a3; margin-left: 6px; }
+        
+        .card-fav {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            font-size: 1.1rem;
+            width: 26px;
+            height: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.35);
+            backdrop-filter: blur(2px);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 2;
+            color: #ddd;
+        }
+        .card-fav.active { color: #ff3366; background: rgba(0,0,0,0.5); }
+
+        .loader { display: flex; justify-content: center; padding: 2rem; }
+        .spinner { width: 40px; height: 40px; border: 3px solid #e2e8f0; border-top-color: #3b82f6; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        .empty-message { text-align: center; padding: 3rem; background: #ffffffcc; border-radius: 2rem; color: #5b6e8c; }
+
+        @keyframes fadeDown { from { opacity:0; transform: translateY(-20px); } to { opacity:1; transform: translateY(0); } }
+        @keyframes fadeUp { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform: translateY(0); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width:640px) { .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
+        footer { text-align: center; margin-top: 2.5rem; font-size: 0.7rem; color: #8ba0bc; }
+
+        .search-google-btn {
+            background: white;
+            border: 1px solid #e2e8f0;
+            padding: 8px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #4285F4;
+            transition: 0.2s;
+            font-size: 0.85rem;
+        }
+        .search-google-btn:hover { background: #f0f4ff; transform: translateY(-1px); }
+        .search-google-btn.hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="header">
+        <h1>流光画廊 · 喜爱收藏夹</h1>
+        <p>点击红心收藏 | 自动按日期分组</p>
+    </div>
+
+    <div class="carousel-container">
+        <div class="carousel" id="carousel">
+            <div class="placeholder" id="carouselPlaceholder">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="3" width="20" height="16" rx="2"/><circle cx="8.5" cy="10.5" r="2.5"/></svg>
+                <span>✨ 点击下方相册开始浏览</span>
+            </div>
+            <img class="carousel-image" id="carouselImage" style="display: none;">
+            <button class="slide-btn prev-btn" id="prevBtn" style="display: none;">‹</button>
+            <button class="slide-btn next-btn" id="nextBtn" style="display: none;">›</button>
+            <div class="indicators" id="indicators"></div>
+            <div class="slide-counter" id="slideCounter"></div>
+            <div class="favorite-heart" id="heartBtn">♡</div>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div>
+            <button class="back-btn" id="backBtn">← 返回</button>
+            <button class="fav-btn" id="favBtn">❤️ 我的收藏</button>
+        <button class="search-google-btn" id="searchGoogleBtn" title="用谷歌搜图搜索当前相册">🔍 谷歌搜图</button>
+        </div>
+        <div class="current-title" id="currentDirLabel">📁 所有日期</div>
+    </div>
+
+    <div id="gridArea" class="grid"></div>
+    <footer>💡 点击红心收藏 | 收藏夹独立展示 | 无自动轮播</footer>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:3000/api';
+
+    let currentMode = 'dates';
+    let currentDate = null;
+    let currentAlbums = [];
+    let currentImages = [];
+    let currentIndex = 0;
+    let isCarouselActive = false;
+    let currentAlbumPath = null;
+
+    let favoritesSet = new Set();
+    const STORAGE_KEY = 'gallery_favorites';
+
+    const carouselImg = document.getElementById('carouselImage');
+    const placeholderDiv = document.getElementById('carouselPlaceholder');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const indicatorsDiv = document.getElementById('indicators');
+    const slideCounterSpan = document.getElementById('slideCounter');
+    const heartBtn = document.getElementById('heartBtn');
+    const gridArea = document.getElementById('gridArea');
+    const backBtn = document.getElementById('backBtn');
+    const favBtn = document.getElementById('favBtn');
+    const currentDirLabel = document.getElementById('currentDirLabel');
+    const searchGoogleBtn = document.getElementById('searchGoogleBtn');
+
+    function getCurrentKeywords() {
+        if (currentMode === 'dates') return null;
+        const path = currentAlbumPath || currentDate || '';
+        return path
+            .replace(/[d]{4}年[d]{1,2}月[d]{1,2}日/g, '')
+            .replace(/[d+[PM兆mb]+]/gi, '')
+            .replace(/([d ]+)/g, '')
+            .replace(/\//g, ' ')
+            .replace(/s+/g, ' ')
+            .trim();
+    }
+
+    searchGoogleBtn.addEventListener('click', () => {
+        const keywords = getSearchKeywords();
+        if (!keywords) return;
+        const url = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(keywords)}`;
+        window.open(url, '_blank');
+    });
+
+    function updateSearchBtnVisibility() {
+        searchGoogleBtn.classList.toggle('hidden', currentMode === 'dates' || currentMode === 'favorites');
+    }
+
+    function getSearchKeywords() {
+        if (currentMode === 'images') {
+            return currentAlbumPath ? currentAlbumPath.split(/[\/\\]/).pop() : null;
+        } else if (currentMode === 'albums') {
+            return currentDate;
+        }
+        return null;
+    }
+
+    function loadFavorites() {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+            try { favoritesSet = new Set(JSON.parse(stored)); } catch(e) {}
+        }
+    }
+    function saveFavorites() { localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(favoritesSet))); }
+    function isFavorite(url) { return favoritesSet.has(url); }
+    function addFavorite(url) { favoritesSet.add(url); saveFavorites(); }
+    function removeFavorite(url) { favoritesSet.delete(url); saveFavorites(); }
+    function toggleFavorite(url) {
+        if (isFavorite(url)) { removeFavorite(url); return false; }
+        else { addFavorite(url); return true; }
+    }
+
+    async function fetchJSON(url) {
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        } catch(e) { console.error('fetch error:', e); return {}; }
+    }
+
+    let cachedDirectories = null;
+    let homeCarouselImages = [];
+    let homeCarouselIndex = 0;
+    let homeCarouselInterval = null;
+
+    async function getDirectories() {
+        if (cachedDirectories) return cachedDirectories;
+        const data = await fetchJSON(`${API_BASE}/directories`);
+        cachedDirectories = data.directories || [];
+        return cachedDirectories;
+    }
+
+    async function loadHomeCarousel() {
+        try {
+            const data = await fetchJSON(`${API_BASE}/random-previews?count=10`);
+            if (data.previews && data.previews.length > 0) {
+                homeCarouselImages = data.previews.map(img => `http://localhost:3000${img}`);
+                homeCarouselIndex = 0;
+                startHomeCarousel();
+            }
+        } catch (e) { console.error('加载首页轮播失败:', e); }
+    }
+
+    function startHomeCarousel() {
+        if (homeCarouselImages.length === 0) return;
+        isCarouselActive = true;
+        currentImages = homeCarouselImages;
+        currentIndex = homeCarouselIndex;
+        updateCarousel();
+        if (homeCarouselInterval) clearInterval(homeCarouselInterval);
+        homeCarouselInterval = setInterval(() => {
+            if (currentMode === 'dates') {
+                homeCarouselIndex = (homeCarouselIndex + 1) % homeCarouselImages.length;
+                currentIndex = homeCarouselIndex;
+                updateCarousel();
+            }
+        }, 5000);
+    }
+
+    function stopHomeCarousel() {
+        if (homeCarouselInterval) clearInterval(homeCarouselInterval);
+        homeCarouselInterval = null;
+    }
+
+    async function renderDates() {
+        stopHomeCarousel();
+        updateSearchBtnVisibility();
+        gridArea.innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+        const dirs = await getDirectories();
+        if (!dirs.length) {
+            gridArea.innerHTML = '<div class="empty-message">📭 未找到任何相册，请检查目录结构</div>';
+            return;
+        }
+        let html = '';
+        for (let group of dirs) {
+            const preview = group.preview || '';
+            html += `<div class="card" data-date="${escapeHtml(group.date)}">
+                <img class="card-img" src="${escapeHtml(preview)}" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'200\' height=\'200\' viewBox=\'0 0 24 24\' fill=\'%23e2e8f0\'%3E%3Crect width=\'24\' height=\'24\' fill=\'%23f1f5f9\'/%3E%3Ctext x=\'50%\' y=\'50%\' dy=\'.3em\' text-anchor=\'middle\' fill=\'%2394a3b8\'%3E📅%3C/text%3E%3C/svg%3E'">
+                <div class="card-info">📅 ${escapeHtml(group.date)} <span class="badge">${group.albums.length}个主题</span></div>
+            </div>`;
+        }
+        gridArea.innerHTML = html;
+        document.querySelectorAll('.card[data-date]').forEach(card => {
+            card.addEventListener('click', async () => {
+                const date = card.getAttribute('data-date');
+                await showAlbumsForDate(date);
+            });
+        });
+    }
+
+    async function showAlbumsForDate(date) {
+        updateSearchBtnVisibility();
+        const dirs = await getDirectories();
+        const group = dirs.find(g => g.date === date);
+        if (!group) return;
+        currentDate = date;
+        currentAlbums = group.albums;
+        currentMode = 'albums';
+        currentDirLabel.textContent = '📅 ' + date;
+        backBtn.style.visibility = 'visible';
+        favBtn.style.visibility = 'visible';
+        gridArea.innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+        let html = '';
+        for (let album of group.albums) {
+            const preview = album.preview || '';
+            // 用preview URL来判断收藏状态（兼容旧数据用album.path收藏的情况）
+            const isFav = isFavorite(album.path) || isFavorite(preview);
+            const favClass = isFav ? 'card-fav active' : 'card-fav';
+            html += `<div class="card" data-path="${escapeHtml(album.path)}" data-preview="${escapeHtml(preview)}">
+                <div class="${favClass}">${isFav ? '❤️' : '♡'}</div>
+                <img class="card-img" src="${escapeHtml(preview)}" loading="lazy" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'200\' height=\'200\'%3E%3Crect width=\'200\' height=\'200\' fill=\'%23f1f5f9\'/%3E%3Ctext x=\'50%\' y=\'50%\' dy=\'.3em\' text-anchor=\'middle\'%3E📷%3C/text%3E%3C/svg%3E'">
+                <div class="card-info">${escapeHtml(album.name)} <span class="badge">${album.imageCount}</span></div>
+            </div>`;
+        }
+        gridArea.innerHTML = html;
+        document.querySelectorAll('.card[data-path]').forEach(card => {
+            card.addEventListener('click', async () => {
+                const p = card.getAttribute('data-path');
+                const album = currentAlbums.find(a => a.path === p);
+                if (album) {
+                    currentAlbumPath = album.path;
+                    await loadAlbumImages(album.path);
+                }
+            });
+        });
+        document.querySelectorAll('.card-fav').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const card = btn.closest('.card');
+                const albumPath = card.getAttribute('data-path');
+                const previewUrl = card.getAttribute('data-preview');
+                const album = currentAlbums.find(a => a.path === albumPath);
+                if (!album) return;
+                // 统一收藏 preview 图片URL，清理旧的目录路径收藏
+                if (isFavorite(albumPath)) removeFavorite(albumPath);
+                const added = toggleFavorite(previewUrl);
+                btn.className = added ? 'card-fav active' : 'card-fav';
+                btn.textContent = added ? '❤️' : '♡';
+                updateHeartBtn();
+            });
+        });
+    }
+
+    async function loadAlbumImages(albumPath) {
+        updateSearchBtnVisibility();
+        try {
+            const data = await fetchJSON(`${API_BASE}/images?path=${encodeURIComponent(albumPath)}`);
+            if (!data.images || data.images.length === 0) {
+                gridArea.innerHTML = '<div class="empty-message">📭 未找到图片</div>';
+                return;
+            }
+            currentImages = data.images;
+            currentIndex = 0;
+            currentMode = 'images';
+            currentDirLabel.textContent = '📷 ' + albumPath.split(/[/\\]/).pop();
+            backBtn.style.visibility = 'visible';
+            favBtn.style.visibility = 'visible';
+            gridArea.innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+            await new Promise(r => setTimeout(r, 50));
+            renderImageGrid();
+        } catch(e) {
+            gridArea.innerHTML = '<div class="empty-message">读取相册失败</div>';
+        }
+    }
+
+    function renderImageGrid() {
+        let html = '';
+        for (let i = 0; i < currentImages.length; i++) {
+            html += `<div class="card" data-index="${i}">
+                <img class="card-img" src="${escapeHtml(currentImages[i])}" loading="lazy" onclick="showInCarousel(${i})">
+            </div>`;
+        }
+        gridArea.innerHTML = html;
+    }
+
+    window.showInCarousel = function(index) {
+        currentIndex = index;
+        isCarouselActive = true;
+        updateCarousel();
+    }
+
+    async function renderFavorites() {
+        stopHomeCarousel();
+        updateSearchBtnVisibility();
+        loadFavorites();
+        currentMode = 'favorites';
+        currentDirLabel.textContent = '❤️ 我的收藏';
+        backBtn.style.visibility = 'visible';
+        favBtn.style.visibility = 'hidden';
+        if (favoritesSet.size === 0) {
+            gridArea.innerHTML = '<div class="empty-message">❤️ 还没有收藏</div>';
+            return;
+        }
+        // 去重并过滤掉非图片路径（旧的目录路径收藏）
+        const uniquePaths = Array.from(favoritesSet).filter(p => /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(p));
+        currentImages = uniquePaths;
+        currentIndex = 0;
+        let html = '';
+        for (let i = 0; i < uniquePaths.length; i++) {
+            const path = uniquePaths[i];
+            const name = path.split(/[/\\]/).pop().replace(/.[^.]+$/, '');
+            html += `<div class="card" data-path="${escapeHtml(path)}" data-index="${i}">
+                <div class="card-fav active" style="pointer-events:auto;cursor:pointer;" title="取消收藏">❤️</div>
+                <img class="card-img" src="${escapeHtml(path)}" loading="lazy" onclick="showInCarousel(${i})">
+                <div class="card-info">${escapeHtml(name)}</div>
+            </div>`;
+        }
+        gridArea.innerHTML = html;
+        document.querySelectorAll('.card-fav').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const card = btn.closest('.card');
+                const path = card.getAttribute('data-path');
+                const idx = parseInt(card.getAttribute('data-index'));
+                removeFavorite(path);
+                currentImages = currentImages.filter(p => p !== path);
+                card.remove();
+                if (currentImages.length === 0) {
+                    gridArea.innerHTML = '<div class="empty-message">❤️ 还没有收藏</div>';
+                }
+            });
+        });
+    }
+
+    backBtn.addEventListener('click', () => {
+        if (currentMode === 'albums' || currentMode === 'favorites') {
+            currentMode = 'dates';
+            currentDate = null;
+            currentAlbumPath = null;
+            currentDirLabel.textContent = '📁 所有日期';
+            backBtn.style.visibility = 'hidden';
+            favBtn.style.visibility = 'visible';
+            updateSearchBtnVisibility();
+            renderDates();
+        } else if (currentMode === 'images') {
+            currentMode = 'albums';
+            currentAlbumPath = null;
+            currentDirLabel.textContent = '📅 ' + currentDate;
+            backBtn.style.visibility = 'visible';
+            favBtn.style.visibility = 'visible';
+            updateSearchBtnVisibility();
+            showAlbumsForDate(currentDate);
+        }
+    });
+
+    favBtn.addEventListener('click', () => {
+        renderFavorites();
+    });
+
+    heartBtn.addEventListener('click', () => {
+        if (currentMode === 'images' && currentImages.length > 0) {
+            const added = toggleFavorite(currentImages[currentIndex]);
+            updateHeartBtn();
+        }
+    });
+
+    function updateHeartBtn() {
+        if (currentMode === 'images' && currentImages.length > 0) {
+            const isFav = isFavorite(currentImages[currentIndex]);
+            heartBtn.textContent = isFav ? '❤️' : '♡';
+            heartBtn.className = isFav ? 'favorite-heart active' : 'favorite-heart';
+        } else {
+            heartBtn.textContent = '♡';
+            heartBtn.className = 'favorite-heart';
+        }
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function updateCarousel() {
+        if (currentImages.length === 0) return;
+        carouselImg.classList.add('fade');
+        setTimeout(() => {
+            carouselImg.src = currentImages[currentIndex];
+            carouselImg.style.display = 'block';
+            carouselImg.classList.remove('fade');
+            updateIndicators();
+            slideCounterSpan.textContent = `${currentIndex + 1}/${currentImages.length}`;
+            updateHeartBtn();
+            placeholderDiv.style.display = 'none';
+            prevBtn.style.display = 'block';
+            nextBtn.style.display = 'block';
+            heartBtn.style.display = 'flex';
+        }, 150);
+    }
+
+    function updateIndicators() {
+        if (currentImages.length <= 1) {
+            indicatorsDiv.innerHTML = '';
+            return;
+        }
+        indicatorsDiv.innerHTML = currentImages.map((_, i) =>
+            `<div class="indicator ${i === currentIndex ? 'active' : ''}" onclick="goTo(${i})"></div>`
+        ).join('');
+    }
+
+    function goTo(index) {
+        currentIndex = index;
+        if (isCarouselActive) homeCarouselIndex = index;
+        updateCarousel();
+    }
+
+    prevBtn.addEventListener('click', () => {
+        const target = (currentIndex - 1 + currentImages.length) % currentImages.length;
+        goTo(target);
+    });
+
+    nextBtn.addEventListener('click', () => {
+        const target = (currentIndex + 1) % currentImages.length;
+        goTo(target);
+    });
+
+    carouselImg.addEventListener('click', () => {
+        if (currentMode === 'images' && currentImages.length > 0) {
+            showLightbox(currentIndex);
+        }
+    });
+
+    window.showLightbox = function(index) {
+        currentIndex = index;
+        const overlay = document.createElement('div');
+        overlay.style = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.95);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:pointer;';
+        const img = document.createElement('img');
+        img.src = currentImages[index];
+        img.style = 'max-width:95vw;max-height:95vh;object-fit:contain;';
+        overlay.appendChild(img);
+
+        const closeBtn = document.createElement('div');
+        closeBtn.textContent = '✕';
+        closeBtn.style = 'position:absolute;top:20px;right:30px;color:white;font-size:2rem;cursor:pointer;z-index:10000;';
+        overlay.appendChild(closeBtn);
+
+        const favBtn2 = document.createElement('div');
+        favBtn2.textContent = isFavorite(currentImages[index]) ? '❤️' : '♡';
+        favBtn2.style = 'position:absolute;top:20px;right:80px;color:white;font-size:2rem;cursor:pointer;z-index:10000;';
+        overlay.appendChild(favBtn2);
+
+        const counter = document.createElement('div');
+        counter.textContent = `${index + 1} / ${currentImages.length}`;
+        counter.style = 'position:absolute;bottom:30px;left:50%;transform:translateX(-50%);color:white;font-size:1.2rem;';
+        overlay.appendChild(counter);
+
+        const prevB = document.createElement('div');
+        prevB.textContent = '‹';
+        prevB.style = 'position:absolute;left:20px;top:50%;transform:translateY(-50%);color:white;font-size:4rem;cursor:pointer;z-index:10000;';
+        overlay.appendChild(prevB);
+
+        const nextB = document.createElement('div');
+        nextB.textContent = '›';
+        nextB.style = 'position:absolute;right:20px;top:50%;transform:translateY(-50%);color:white;font-size:4rem;cursor:pointer;z-index:10000;';
+        overlay.appendChild(nextB);
+
+        favBtn2.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const added = toggleFavorite(currentImages[index]);
+            favBtn2.textContent = added ? '❤️' : '♡';
+            updateHeartBtn();
+        });
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay || e.target === closeBtn) overlay.remove();
+        });
+
+        prevB.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const i = (index - 1 + currentImages.length) % currentImages.length;
+            img.src = currentImages[i];
+            counter.textContent = `${i + 1} / ${currentImages.length}`;
+            const added = isFavorite(currentImages[i]);
+            favBtn2.textContent = added ? '❤️' : '♡';
+            img.onload = () => { index = i; };
+        });
+
+        nextB.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const i = (index + 1) % currentImages.length;
+            img.src = currentImages[i];
+            counter.textContent = `${i + 1} / ${currentImages.length}`;
+            const added = isFavorite(currentImages[i]);
+            favBtn2.textContent = added ? '❤️' : '♡';
+            img.onload = () => { index = i; };
+        });
+
+        document.body.appendChild(overlay);
+    };
+
+    window.showLightboxByPath = function(path) {
+        const idx = currentImages.indexOf(path);
+        if (idx >= 0) showLightbox(idx);
+    };
+
+    document.addEventListener('keydown', (e) => {
+        const overlay = document.querySelector('div[style*="position:fixed"]');
+        if (!overlay) return;
+        if (e.key === 'Escape') overlay.remove();
+    });
+
+    // init
+    loadFavorites();
+    renderDates();
+    loadHomeCarousel();
+</script>
